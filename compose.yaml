@@ -1,0 +1,7 @@
+﻿services:
+  kbsoftware:
+    image: kbsoftware
+    build:
+      context: .
+      dockerfile: KBSoftware/Dockerfile
+

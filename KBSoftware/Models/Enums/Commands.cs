@@ -1,0 +1,29 @@
+namespace KBSoftware.Models;
+
+public enum Commands : byte
+{
+    Flush= 0,
+    CmdReset= 15,
+    DeviceInfo= 16,
+    KeyBoardArray= 17,
+    ReadKey= 18,
+    ReadLed= 19,
+    ColorArray= 20,
+    ReadMarco= 21,
+    ReadFn= 22,
+    ReadRt= 23,
+    ReadDKs= 24,
+    ReadLight= 27,
+    WriteReport= 33,
+    WriteKey= 34,
+    WriteLed= 35,
+    //t.getWaitSendOver(36, t.allColorPack, !0),
+    WriteMarco= 37,
+    WriteFn= 38,
+    WriteRt= 39,
+    WriteDks= 40,
+    WriteLight= 43,
+    ReadMusic= 50,
+    WriteMusic= 66,
+    WriteTft= 80,
+}
