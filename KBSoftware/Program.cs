@@ -1,46 +1,41 @@
 ﻿using KBSoftware.Models;
+using KBSoftware.Models.Packets;
+using KBSoftware.Services;
 
 namespace KBSoftware;
 
 class Program
 {
-    static void Main(string[] args)
+    static async Task Main(string[] args)
     {
         Console.WriteLine("Hello, World!");
-    }
-
-    public static byte[] ParseResponse(ReadOnlySpan<byte> targetArray, ReadOnlySpan<byte> packet)
-    {
-        int length = packet[2];
-        int offset = packet[3] + (packet[4] << 8);
-        byte[] result = targetArray.ToArray();
-        if (offset + length > result.Length)
-            throw new ArgumentOutOfRangeException(nameof(packet),offset,"Packet data exceeds target array size");
-        
-        packet.Slice(8, length).CopyTo(result.AsSpan(offset, length));
-
-        return result;
-    }
-
-    public static byte[] BuildPacket(Commands command, byte length, ushort offset, ReadOnlySpan<byte> data, byte packetLength = 32,
-        ReadOnlySpan<byte> extra = default)
-    {
-        if (packetLength < 32)
-            throw new ArgumentOutOfRangeException(nameof(packetLength), "Packet length must be at least 32 bytes");
-        Span<byte> packet = new byte[packetLength].AsSpan();
-        packet[0] = 0xAA;
-        packet[1] = Convert.ToByte(command);
-        packet[2] = length; 
-        packet[3] = Convert.ToByte(offset & 0xff); 
-        packet[4] = Convert.ToByte(offset >> 8);
-        if (!extra.IsEmpty)
+        var list = DeviceManager.GetKeyboards();
+        foreach (var hidDevice in list)
         {
-            if (!extra.TryCopyTo(packet.Slice(5)))
-                throw new ArgumentOutOfRangeException(nameof(extra), extra.Length, "Extra is too long");
+          
+            Console.WriteLine(hidDevice);
         }
-            
-        if (!data.TryCopyTo(packet.Slice(8)))
-            throw new ArgumentOutOfRangeException(nameof(data), data.Length, "Data is too long");
-        return packet.ToArray();
+
+        var device = list.First();
+        var deviceWrapper = new HidDeviceWrapper(device);
+        var comms = new CommunicationWrapper(deviceWrapper);
+        var deviceInfo = new DeviceConfig();
+        var manager = new DeviceManager(deviceWrapper, comms);
+        var res = await manager.SendCommandAsync(Commands.DeviceInfo, deviceInfo.DeviceConfigBuffer.ToArray());
+        deviceInfo.UpdateBuffer(res.Span);
+        Console.WriteLine(string.Join(',',deviceInfo.DeviceConfigBuffer.ToArray()));
+        var leds = new LedConfig
+        {
+            LedMode = LedMode.Fountain,
+            Color = new Color(188,45,170),
+            Speed = 3,
+            Brightness = 5
+        };
+        var led = await manager.SendCommandAsync(Commands.WriteLed, leds.LedConfigBuffer.ToArray());
+        leds.UpdateBuffer(led.Span);
+        Console.WriteLine(string.Join(',',led.ToArray()));
+
     }
+   
+
 }

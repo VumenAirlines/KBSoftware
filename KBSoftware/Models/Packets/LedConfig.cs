@@ -25,6 +25,12 @@ public class LedConfig
     private Span<byte> BufferSpan => _ledConfigArray.AsSpan();
     public ReadOnlySpan<byte> LedConfigBuffer => BufferSpan;
 
+    public LedConfig()
+    {
+        _ledConfigArray[14] = 170;
+        _ledConfigArray[15] = 85;
+        _ledConfigArray[4] = 255;
+    }
     public void UpdateBuffer(ReadOnlySpan<byte> newBuffer)
     {
         BufferSpan.UpdateBuffer(newBuffer, BufferSize);
