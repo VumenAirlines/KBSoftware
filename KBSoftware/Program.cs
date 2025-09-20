@@ -9,7 +9,7 @@ class Program
     static async Task Main(string[] args)
     {
         Console.WriteLine("Hello, World!");
-        var list = DeviceManager.GetKeyboards();
+        var list = KeyBoardDiscovery.GetKeyboards();
         foreach (var hidDevice in list)
         {
           
@@ -17,13 +17,20 @@ class Program
         }
 
         var device = list.First();
-        var deviceWrapper = new HidDeviceWrapper(device);
-        var comms = new CommunicationWrapper(deviceWrapper);
-        var deviceInfo = new DeviceConfig();
-        var manager = new DeviceManager(deviceWrapper, comms);
-        var res = await manager.SendCommandAsync(Commands.DeviceInfo, deviceInfo.DeviceConfigBuffer.ToArray());
-        deviceInfo.UpdateBuffer(res.Span);
-        Console.WriteLine(string.Join(',',deviceInfo.DeviceConfigBuffer.ToArray()));
+        try
+        {
+           await using var keyboard = await Keyboard.CreateAsync(device);
+           var asd = keyboard.KeyConfig.GetKeys();
+           
+           Console.WriteLine(keyboard.DeviceConfig);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e);
+            throw;
+        }
+        
+        //Console.WriteLine(string.Join(',',deviceInfo.DeviceConfigBuffer.ToArray()));
         var leds = new LedConfig
         {
             LedMode = LedMode.Fountain,
@@ -31,9 +38,7 @@ class Program
             Speed = 3,
             Brightness = 5
         };
-        var led = await manager.SendCommandAsync(Commands.WriteLed, leds.LedConfigBuffer.ToArray());
-        leds.UpdateBuffer(led.Span);
-        Console.WriteLine(string.Join(',',led.ToArray()));
+       
 
     }
    

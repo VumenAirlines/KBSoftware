@@ -3,22 +3,56 @@ using KBSoftware.Utils;
 
 namespace KBSoftware.Models.Packets;
 
-public class KeyConfig(bool devMode = false)
+public class KeyConfig(bool devMode = false) : IPacketModel
 {
     private const int BufferSize = 512;
-    
+    private const int KeyboardSize = 82;
     private readonly byte[] _keyConfigBuffer = new byte[BufferSize];
     private Span<byte> BufferSpan => _keyConfigBuffer.AsSpan();
+    
+    private readonly byte[] _emptyKeyData = new byte[] { 0, 0, 0, 0 };
     
     public ReadOnlySpan<byte> KeyConfigBuffer => BufferSpan;
     
     public bool DevMode { get; } = devMode;
-
+    
+    
+    public ReadOnlySpan<byte> GetBuffer() => KeyConfigBuffer;
     public Key[] GetKeys()
     {
-        return [];
+        List<Key> result = new List<Key>(KeyboardSize);
+        result.AddRange(Enum.GetValues<PacketIndex>().Where(p=>p != PacketIndex.Fn).Select(GetKey));
+
+        return result.ToArray();
     }
-     
+
+    public Key GetKey(PacketIndex packetIndex)
+    {
+        KeyOption keyOption;
+        var keyData = KeyConfigBuffer.Slice((int)packetIndex * 4, 4);
+        if (keyData.IsEmpty || keyData.SequenceEqual(_emptyKeyData))
+            keyOption = packetIndex switch
+            {
+                PacketIndex.LCtrl or PacketIndex.RCtrl or
+                    PacketIndex.LAlt or PacketIndex.RAlt or
+                    PacketIndex.LShift or PacketIndex.RShift or
+                    PacketIndex.Win => KeyOptions.SpecialKeys[KeyOptions.DefaultSpecialKeymap[packetIndex]],
+                PacketIndex.Fn => throw new NotImplementedException(),
+                _ => KeyOptions.NormalKeys[KeyOptions.DefaultNormalKeymap[packetIndex]],
+            };
+        else 
+            keyOption = DecodeKeyData(keyData, DevMode);
+        return new Key( packetIndex, keyOption, packetIndex.ToString(), keyOption.KeyName);
+    }
+
+    public void SetKey(PacketIndex packetIndex, KeyOption keyOption)
+    {
+        if (packetIndex == PacketIndex.Fn)
+            throw new NotImplementedException();
+        var encoded = EncodeKeyData(keyOption, DevMode);
+        if (!encoded.AsSpan().TryCopyTo(BufferSpan.Slice((int)packetIndex * 4, 4)))
+            throw new ArgumentException("Invalid KeyOption",nameof(keyOption));
+    }
     public void UpdateBuffer(ReadOnlySpan<byte> newBuffer)
     {
         BufferSpan.UpdateBuffer(newBuffer, BufferSize);

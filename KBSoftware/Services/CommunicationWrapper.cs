@@ -2,7 +2,7 @@ using KBSoftware.Models;
 
 namespace KBSoftware.Services;
 
-public class CommunicationWrapper(IHidDeviceWrapper device) : ICommunicationWrapper
+public class CommunicationWrapper(IHidDeviceWrapper device, ILogger logger) : ICommunicationWrapper
 {
     private const int PacketLength = 32;
     private const int HeaderOffset = 8;
@@ -13,9 +13,12 @@ public class CommunicationWrapper(IHidDeviceWrapper device) : ICommunicationWrap
     private const int MaxRetries = 2;
     private const int EarlyReturnThreshold = 400;
 
+    private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+
     public async Task<ReadOnlyMemory<byte>> SendAsync(Commands cmd, ReadOnlyMemory<byte> data,
         ReadOnlyMemory<byte> extra = default, CancellationToken token = default)
     {
+        _logger.Debug($"Send started with command: {cmd}, data {BitConverter.ToString(data.ToArray())}");
         var chunks = SplitArrayToChunks(data, ChunkSize);
         var response = new byte[data.Length].AsMemory();
 
@@ -29,8 +32,12 @@ public class CommunicationWrapper(IHidDeviceWrapper device) : ICommunicationWrap
             await SendReportAsync(cmd, chunk, offset, extra, allCts.Token);
             var ack = await WaitForAckAsync(cmd, allCts.Token);
             ParseResponse(response, ack.Span);
+            _logger.Debug($"Response for command {cmd} parsed: {BitConverter.ToString(response.ToArray())}");
             if (IsEndOfTransmission(ack.Span, chunk.Length, offset))
+            {
+                 _logger.Debug($"Received full response for command {cmd}, parsed: {BitConverter.ToString(response.ToArray())}");
                 break;
+            }
 
         }
 
@@ -48,7 +55,7 @@ public class CommunicationWrapper(IHidDeviceWrapper device) : ICommunicationWrap
             throw new InvalidOperationException("Failed to copy packet to HID report");
 
         int attempt = 0;
-
+        _logger.Debug($"Chunk sent with command: {cmd}, data {BitConverter.ToString(report.ToArray())}");
         while (attempt <= MaxRetries)
         {
             try
@@ -60,6 +67,7 @@ public class CommunicationWrapper(IHidDeviceWrapper device) : ICommunicationWrap
             {
                 attempt++;
                 await Task.Delay(RetryDelay, cancellationToken);
+                _logger.Error($"Send failed {attempt + 1} times with command: {cmd}, data {BitConverter.ToString(report.ToArray())}",e);
             }
         }
         throw new InvalidOperationException($"Failed to send command {cmd} after {MaxRetries + 1} attempts");
@@ -85,12 +93,14 @@ public class CommunicationWrapper(IHidDeviceWrapper device) : ICommunicationWrap
             {
                 if (packet.Length > 1 && packet.Span[1] == (byte)cmd)
                 {
+                    _logger.Debug($"Ack received for command {cmd} with result {BitConverter.ToString(packet.ToArray())}");
                     return packet;
                 }
             }
         }
         catch (OperationCanceledException) when (ackTimeoutCts.Token.IsCancellationRequested)
         {
+            _logger.Error($"No ack received for command {cmd} within {AckTimeoutDelay} ms");
             throw new TimeoutException($"Timeout waiting for ACK of command {cmd}");
         }
         
@@ -108,7 +118,6 @@ public class CommunicationWrapper(IHidDeviceWrapper device) : ICommunicationWrap
             throw new ArgumentOutOfRangeException(nameof(packet),offset,"Packet data exceeds target array size");
         
         packet.Slice(HeaderOffset, length).CopyTo(targetArray.Span.Slice(offset,length));
-
        // return result.AsMemory();
     }
 

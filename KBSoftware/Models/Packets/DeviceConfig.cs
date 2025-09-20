@@ -1,8 +1,9 @@
 using System.Globalization;
+using KBSoftware.Utils;
 
 namespace KBSoftware.Models.Packets;
 
-public class DeviceConfig
+public class DeviceConfig : IPacketModel
 {
     private const int BufferSize = 32;
     
@@ -20,7 +21,11 @@ public class DeviceConfig
     private readonly byte[] _deviceConfigBuffer= new byte[BufferSize];
     private Span<byte> BufferSpan => _deviceConfigBuffer.AsSpan();
     public ReadOnlySpan<byte> DeviceConfigBuffer =>  BufferSpan;
-
+    public ReadOnlySpan<byte> GetBuffer() => DeviceConfigBuffer;
+    public void UpdateBuffer(ReadOnlySpan<byte> newBuffer)
+    {
+        BufferSpan.UpdateBuffer(newBuffer, BufferSize);
+    }
     public int MacroMax =>  ParseUInt16LittleEndian(DeviceConfigBuffer, MacroMaxConstant) & 0x7FFF;
     public int VendorNo => ParseUInt16LittleEndian( DeviceConfigBuffer, VendorNoConstant);
     public int ProductNo => ParseUInt16LittleEndian( DeviceConfigBuffer, ProductNoConstant);
@@ -46,10 +51,5 @@ public class DeviceConfig
         double version = (hundreds * 100 + high * 10 + low) / 100d;
         return version.ToString("F2", CultureInfo.InvariantCulture);
     }
-    public void UpdateBuffer(ReadOnlySpan<byte> newBuffer)
-    {
-        if (newBuffer.IsEmpty || newBuffer.Length != BufferSize )
-            throw new ArgumentException($"Buffer must be exactly {BufferSize} bytes long", nameof(newBuffer));
-        newBuffer.TryCopyTo(BufferSpan);
-    }
+  
 }

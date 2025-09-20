@@ -5,54 +5,64 @@ using System.Collections.Concurrent;
 using System.Threading.Channels;
 using HidSharp;
 using KBSoftware.Models;
+using KBSoftware.Models.Packets;
 
 namespace KBSoftware.Services;
 
-public class DeviceManager(IHidDeviceWrapper device, ICommunicationWrapper communicationWrapper)
+public class DeviceManager(ICommunicationWrapper communicationWrapper, ILogger logger)
     : IAsyncDisposable
 {
-    private const int VendorId = 3141;
-    private const int DeviceId = 65276;
-    private const int UsagePage = 65408;
-    private const int UsagePageLowOffset = 1;
-    private const int UsagePageHighOffest = 2;
- 
 
-    private readonly IHidDeviceWrapper _device = device ?? throw new ArgumentNullException(nameof(device), "Device cant be null");
+   
     private readonly ICommunicationWrapper _communication = communicationWrapper ?? throw new ArgumentNullException(nameof(communicationWrapper), "Communication wrapper cant be null");
     private readonly CancellationTokenSource _globalTokenSource = new();
+    private readonly SemaphoreSlim _sendLock = new(1, 1);
 
-    public async Task<ReadOnlyMemory<byte>> SendCommandAsync(Commands cmd, ReadOnlyMemory<byte> data,
+    private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    public async Task SendCommandAndSaveAsync(Commands cmd, IPacketModel model,
         CancellationToken cancellationToken = default)
     {
         using var allCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _globalTokenSource.Token);
+        var data = model.GetBuffer().ToArray();
         try
         {
+            await _sendLock.WaitAsync(allCts.Token);
             var response = await _communication.SendAsync(cmd, data, token: allCts.Token);
-            return response;
+            model.UpdateBuffer(response.Span);
         }
         catch (Exception e)
         {
             Console.WriteLine(e);
             throw;
         }
+        finally
+        {
+            _sendLock.Release();
+        }
     }
-
-   
-    public static HidDevice[] GetKeyboards()
+    public async Task SendCommandAsync(Commands cmd, ReadOnlyMemory<byte> data,
+        CancellationToken cancellationToken = default)
     {
-        var deviceList = DeviceList.Local.GetHidDevices(VendorId, DeviceId);
-        return deviceList.Where(d => IsSupportedDevice(d.GetRawReportDescriptor().AsSpan())).ToArray();
-    }
-    
-    private static bool IsSupportedDevice(ReadOnlySpan<byte> reportDescriptor) =>
-        reportDescriptor[UsagePageLowOffset] + (reportDescriptor[UsagePageHighOffest] << 8) == UsagePage;
+        using var allCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _globalTokenSource.Token);
 
-    
+        try
+        {
+            await _sendLock.WaitAsync(allCts.Token);
+            var response = await _communication.SendAsync(cmd, data, token: allCts.Token);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e);
+            throw;
+        }
+        finally
+        {
+            _sendLock.Release();
+        }
+    }
 
     public async ValueTask DisposeAsync()
     {
-        await _device.DisposeAsync();
         await _communication.DisposeAsync();
         if (_globalTokenSource is IAsyncDisposable globalTokenSourceAsyncDisposable)
             await globalTokenSourceAsyncDisposable.DisposeAsync();

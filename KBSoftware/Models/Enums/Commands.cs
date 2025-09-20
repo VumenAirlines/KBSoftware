@@ -3,11 +3,11 @@ namespace KBSoftware.Models;
 public enum Commands : byte
 {
     Flush= 0,
-    CmdReset= 15,
-    DeviceInfo= 16,
-    KeyBoardArray= 17,
-    ReadKey= 18,
-    ReadLed= 19,
+    FactoryReset= 15,
+    DeviceConfig= 16,
+    DeviceSettings= 17,
+    ReadKeys= 18,
+    ReadLedState= 19,
     ColorArray= 20,
     ReadMarco= 21,
     ReadFn= 22,

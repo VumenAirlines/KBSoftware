@@ -2,7 +2,7 @@ using KBSoftware.Utils;
 
 namespace KBSoftware.Models.Packets;
 
-public class LedConfig
+public class LedConfig : IPacketModel
 {
     private const int BufferSize = 24;
     private const int MinBrightness = 1;
@@ -35,6 +35,8 @@ public class LedConfig
     {
         BufferSpan.UpdateBuffer(newBuffer, BufferSize);
     }
+    public ReadOnlySpan<byte> GetBuffer() => LedConfigBuffer;
+    
     public LedMode LedMode
     {
         get => EnumUtils.GetEnumValue<LedMode>(LedConfigBuffer,LedModeOffset, nameof(LedMode));

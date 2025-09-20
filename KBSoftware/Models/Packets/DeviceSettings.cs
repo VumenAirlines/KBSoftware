@@ -3,7 +3,7 @@ using KBSoftware.Utils;
 
 namespace KBSoftware.Models.Packets;
 
-public class DeviceSettings
+public class DeviceSettings : IPacketModel
 {
     private const int BufferSize = 32;
     private const int MinSleepTimeout = 1;
@@ -26,7 +26,7 @@ public class DeviceSettings
     private readonly byte[] _settingsArray = new byte[BufferSize];
     private Span<byte> BufferSpan => _settingsArray.AsSpan();
     public ReadOnlySpan<byte> SettingsBuffer => BufferSpan;
-    
+    public ReadOnlySpan<byte> GetBuffer() => SettingsBuffer;
     public void UpdateBuffer(ReadOnlySpan<byte> newBuffer)
     {
         BufferSpan.UpdateBuffer(newBuffer, BufferSize);

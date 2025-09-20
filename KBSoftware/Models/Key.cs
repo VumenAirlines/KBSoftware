@@ -2,12 +2,15 @@ using KBSoftware.Models.Enums;
 
 namespace KBSoftware.Models;
 
-public class Key(int id, PacketIndex packetIndex, KeyOption keyValue,  string keyName, string stringValue)
+public class Key( PacketIndex packetIndex, KeyOption keyValue,  string keyName, string stringValue)
 {
-    public int Id { get; init; } = id;
     public PacketIndex PacketIndex { get; init; } = packetIndex;
     public KeyOption KeyValue { get; set; } = keyValue;
     public string KeyName { get; init; } = keyName;
     public string StringValue { get; set; } = stringValue;
 
+    public override string ToString()
+    {
+        return $"Key at {PacketIndex}, {KeyName} has value {KeyValue.Value} with type {KeyValue.KeyType} displayed as {StringValue} ";
+    }
 }

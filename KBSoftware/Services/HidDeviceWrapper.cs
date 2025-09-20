@@ -13,11 +13,13 @@ public class HidDeviceWrapper : IHidDeviceWrapper
     private readonly Channel<ReadOnlyMemory<byte>> _incomingPackets;
     private readonly CancellationTokenSource _tokenSource = new();
     private readonly SemaphoreSlim _writeLock = new(1, 1);
+    private readonly ILogger _logger;
     
     public bool IsConnected => _stream?.CanWrite == true;
 
-    public HidDeviceWrapper(HidDevice device)
+    public HidDeviceWrapper(HidDevice device, ILogger logger)
     {
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         if(device is null) throw new ArgumentNullException(nameof(device), "Device cant be null");
         if (!device.TryOpen(out var stream))
             throw new InvalidOperationException($"Cannot open device: {device.DevicePath}");
@@ -37,6 +39,7 @@ public class HidDeviceWrapper : IHidDeviceWrapper
                     int readLength = await _stream.ReadAsync(buffer, _tokenSource.Token);
                     if (readLength > 0)
                     {
+                       // Console.WriteLine($" Command {buffer.Span[2]} {string.Join(',',buffer.Span.ToArray())} received");
                         ReadOnlyMemory<byte> packet = buffer[1..readLength].ToArray().AsMemory();
                         await _incomingPackets.Writer.WriteAsync(packet, _tokenSource.Token);
                     }
@@ -70,7 +73,7 @@ public class HidDeviceWrapper : IHidDeviceWrapper
         await _writeLock.WaitAsync(cancellationToken);
         try
         {
-            //Console.WriteLine(string.Join(',',data.Span.ToArray()));
+            // Console.WriteLine($" Command {data.Span[2]} {string.Join(',',data.Span.ToArray())} sent");
             await _stream.WriteAsync(data, cancellationToken);
         }
         finally
@@ -88,7 +91,8 @@ public class HidDeviceWrapper : IHidDeviceWrapper
         }
         catch (TimeoutException) { }
         await _stream.DisposeAsync();
-        await CastAndDispose(_readTask);
+       
+       // await CastAndDispose(_readTask);
         await CastAndDispose(_tokenSource);
         await CastAndDispose(_writeLock);
     
