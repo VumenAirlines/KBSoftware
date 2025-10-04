@@ -21,9 +21,30 @@ public readonly struct Color
             Blue = blue;
             Alpha = alpha;
         }
+        public Color(string hex)
+        {
+            if (string.IsNullOrWhiteSpace(hex))
+                throw new ArgumentException("Hex string cannot be null or empty", nameof(hex));
+
+            hex = hex.TrimStart('#');
+
+            if (hex.Length != 6 && hex.Length != 8)
+                throw new ArgumentException("Hex string must be 6 (RGB) or 8 (RGBA) characters long", nameof(hex));
+
+            Red = Convert.ToByte(hex[..2], 16);
+            Green = Convert.ToByte(hex.Substring(2, 2), 16);
+            Blue = Convert.ToByte(hex.Substring(4, 2), 16);
+
+            Alpha = hex.Length == 8 ? Convert.ToByte(hex.Substring(6, 2), 16) : (byte)255;
+        }
+        public string ToHex()
+        {
+            return $"#{Red:X2}{Green:X2}{Blue:X2}";
+        }
         
         public bool Equals(Color other) =>
             Red == other.Red && Green == other.Green && Blue == other.Blue && Alpha == other.Alpha;
+        
         public override bool Equals(object? obj) => obj is Color other && Equals(other);
         public override int GetHashCode() => HashCode.Combine(Red, Green, Blue, Alpha);
         public static bool operator ==(Color left, Color right) => left.Equals(right);

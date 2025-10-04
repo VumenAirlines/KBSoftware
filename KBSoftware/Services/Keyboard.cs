@@ -13,7 +13,7 @@ public class Keyboard(DeviceManager deviceManager) : IAsyncDisposable
     public KeyConfig KeyConfig { get; } = new();
     public DeviceSettings DeviceSettings { get; } = new();
     
-    private static readonly ILogger Logger = new CommsLogger();
+    private static readonly ILogger Logger = new CommsLogger(LogLevel.Debug);
     
     public static async Task<Keyboard> CreateAsync(HidDevice device, CancellationToken token = default)
     {
@@ -41,20 +41,32 @@ public class Keyboard(DeviceManager deviceManager) : IAsyncDisposable
             GetDeviceConfig(token),
             GetDeviceSettings(token),
             GetLedState(token),
-            GetKeyMapState(token)
+            GetKeyMapState(token),
+            Flush(token)
         };
 
         await Task.WhenAll(tasks);
     }
 
     public async Task GetLedState(CancellationToken token = default) => await DeviceManager.SendCommandAndSaveAsync(Commands.ReadLedState, LedConfig, token);
+    public async Task SetLedState(CancellationToken token = default) =>
+        await DeviceManager.SendCommandAndSaveAsync(Commands.WriteLedState, LedConfig, token);
     public async Task GetDeviceConfig(CancellationToken token = default) => await DeviceManager.SendCommandAndSaveAsync(Commands.DeviceConfig, DeviceConfig, token);
 
     public async Task GetDeviceSettings(CancellationToken token = default) =>
         await DeviceManager.SendCommandAndSaveAsync(Commands.DeviceSettings, DeviceSettings, token);
-
+    public async Task SetDeviceSettings(CancellationToken token = default)
+    { 
+        await DeviceManager.SendCommandAndSaveAsync(Commands.WriteSettings, DeviceSettings, token);
+        await Flush(token);
+    }
     public async Task GetKeyMapState(CancellationToken token = default) => await DeviceManager.SendCommandAndSaveAsync(Commands.ReadKeys, KeyConfig, token);
 
+    public async Task SetKeymapState(CancellationToken token = default)
+    {
+        await DeviceManager.SendCommandAndSaveAsync(Commands.WriteKeys, KeyConfig, token);
+        await Flush(token);
+    }
     public async Task FactoryReset(CancellationToken token = default) => await DeviceManager.SendCommandAsync(Commands.FactoryReset, new byte[]{5,0,0,0}, token);
     public async Task Flush(CancellationToken token = default) => await DeviceManager.SendCommandAsync(Commands.Flush, new byte[]{0,0,0,0}, token);
 

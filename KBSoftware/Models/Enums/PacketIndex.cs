@@ -83,6 +83,6 @@ namespace KBSoftware.Models.Enums
         RCtrl = 87,
         ArrowLeft = 88,
         ArrowDown = 89,
-        ArrowRight = 91
+        ArrowRight = 91,
     }
 }

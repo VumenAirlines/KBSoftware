@@ -18,13 +18,7 @@ public class KeyConfig(bool devMode = false) : IPacketModel
     
     
     public ReadOnlySpan<byte> GetBuffer() => KeyConfigBuffer;
-    public Key[] GetKeys()
-    {
-        List<Key> result = new List<Key>(KeyboardSize);
-        result.AddRange(Enum.GetValues<PacketIndex>().Where(p=>p != PacketIndex.Fn).Select(GetKey));
-
-        return result.ToArray();
-    }
+    public Key[] Keys => Enum.GetValues<PacketIndex>().Select(GetKey).ToArray();
 
     public Key GetKey(PacketIndex packetIndex)
     {
@@ -37,18 +31,21 @@ public class KeyConfig(bool devMode = false) : IPacketModel
                     PacketIndex.LAlt or PacketIndex.RAlt or
                     PacketIndex.LShift or PacketIndex.RShift or
                     PacketIndex.Win => KeyOptions.SpecialKeys[KeyOptions.DefaultSpecialKeymap[packetIndex]],
-                PacketIndex.Fn => throw new NotImplementedException(),
+                PacketIndex.Fn => new KeyOption(KeyType.Normal, "Fn", -1),
                 _ => KeyOptions.NormalKeys[KeyOptions.DefaultNormalKeymap[packetIndex]],
             };
         else 
             keyOption = DecodeKeyData(keyData, DevMode);
-        return new Key( packetIndex, keyOption, packetIndex.ToString(), keyOption.KeyName);
+        return new Key( packetIndex, keyOption, packetIndex.ToString(), keyOption.Label??keyOption.Description);
     }
 
     public void SetKey(PacketIndex packetIndex, KeyOption keyOption)
     {
         if (packetIndex == PacketIndex.Fn)
-            throw new NotImplementedException();
+        {
+           return;
+            //todo fn is what
+        }
         var encoded = EncodeKeyData(keyOption, DevMode);
         if (!encoded.AsSpan().TryCopyTo(BufferSpan.Slice((int)packetIndex * 4, 4)))
             throw new ArgumentException("Invalid KeyOption",nameof(keyOption));

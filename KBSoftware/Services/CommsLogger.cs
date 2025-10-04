@@ -27,7 +27,7 @@ public class CommsLogger(LogLevel minLevel = LogLevel.Info) : ILogger
             );
             if (ex != null)
             {
-                Console.WriteLine(ex);
+                Console.WriteLine(ex.StackTrace);
             }
 
             Console.ForegroundColor = originalColor;

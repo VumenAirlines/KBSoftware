@@ -32,7 +32,7 @@ public class DeviceManager(ICommunicationWrapper communicationWrapper, ILogger l
         }
         catch (Exception e)
         {
-            Console.WriteLine(e);
+            _logger.Error(e.Message, e);
             throw;
         }
         finally
@@ -52,7 +52,7 @@ public class DeviceManager(ICommunicationWrapper communicationWrapper, ILogger l
         }
         catch (Exception e)
         {
-            Console.WriteLine(e);
+            _logger.Error(e.Message, e);
             throw;
         }
         finally

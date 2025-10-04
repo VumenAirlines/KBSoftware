@@ -24,6 +24,7 @@ public class HidDeviceWrapper : IHidDeviceWrapper
         if (!device.TryOpen(out var stream))
             throw new InvalidOperationException($"Cannot open device: {device.DevicePath}");
         _stream = stream;
+        _stream.ReadTimeout = Timeout.Infinite;
         _incomingPackets = Channel.CreateUnbounded<ReadOnlyMemory<byte>>();
         _readTask = Task.Run(ReadLoopAsync);
     }
@@ -39,7 +40,6 @@ public class HidDeviceWrapper : IHidDeviceWrapper
                     int readLength = await _stream.ReadAsync(buffer, _tokenSource.Token);
                     if (readLength > 0)
                     {
-                       // Console.WriteLine($" Command {buffer.Span[2]} {string.Join(',',buffer.Span.ToArray())} received");
                         ReadOnlyMemory<byte> packet = buffer[1..readLength].ToArray().AsMemory();
                         await _incomingPackets.Writer.WriteAsync(packet, _tokenSource.Token);
                     }
@@ -51,7 +51,7 @@ public class HidDeviceWrapper : IHidDeviceWrapper
                 }
                 catch (Exception e)
                 {
-                    Console.WriteLine(e.Message);
+                    _logger.Error(e.Message, e);
                 }
             }
         }
@@ -73,7 +73,6 @@ public class HidDeviceWrapper : IHidDeviceWrapper
         await _writeLock.WaitAsync(cancellationToken);
         try
         {
-            // Console.WriteLine($" Command {data.Span[2]} {string.Join(',',data.Span.ToArray())} sent");
             await _stream.WriteAsync(data, cancellationToken);
         }
         finally
