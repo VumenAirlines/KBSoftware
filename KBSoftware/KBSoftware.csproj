@@ -17,7 +17,6 @@
 
     <ItemGroup>
       <PackageReference Include="HidSharp" Version="2.1.0" />
-      <PackageReference Include="Spectre.Console" Version="0.51.1" />
     </ItemGroup>
 
     <ItemGroup>

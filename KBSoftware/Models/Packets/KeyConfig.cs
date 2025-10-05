@@ -35,7 +35,7 @@ public class KeyConfig(bool devMode = false) : IPacketModel
                 _ => KeyOptions.NormalKeys[KeyOptions.DefaultNormalKeymap[packetIndex]],
             };
         else 
-            keyOption = DecodeKeyData(keyData, DevMode);
+            keyOption = DecodeKeyData(keyData);
         return new Key( packetIndex, keyOption, packetIndex.ToString(), keyOption.Label??keyOption.Description);
     }
 
@@ -54,7 +54,8 @@ public class KeyConfig(bool devMode = false) : IPacketModel
     {
         BufferSpan.UpdateBuffer(newBuffer, BufferSize);
     }
-    public static byte[] EncodeKeyData(KeyOption keyData, bool devMode)
+
+    private static byte[] EncodeKeyData(KeyOption keyData, bool devMode)
     {
         byte[] packet = [2, 0, 0, 0];
         switch (keyData.KeyType)
@@ -94,7 +95,8 @@ public class KeyConfig(bool devMode = false) : IPacketModel
 
         return packet;
     }
-    public static KeyOption DecodeKeyData(ReadOnlySpan<byte> packet,bool devMode)
+
+    private static KeyOption DecodeKeyData(ReadOnlySpan<byte> packet)
     {
         if (packet.Length < 4)
             throw new ArgumentException("Packet must be at least 4 bytes long", nameof(packet));
@@ -108,7 +110,7 @@ public class KeyConfig(bool devMode = false) : IPacketModel
             KeyType.Mouse => DecodeMouseKey(packet),
             KeyType.Normal => DecodeNormalKey(packet),
             KeyType.Media => DecodeMediaKey(packet),
-            KeyType.Meta => DecodeMetaKey(packet, devMode),
+            KeyType.Meta => DecodeMetaKey(packet),
             _ => throw new ArgumentException($"Key type '{keyType}' is not supported", nameof(packet))
         };
 
@@ -151,11 +153,8 @@ public class KeyConfig(bool devMode = false) : IPacketModel
             
         return result;
     }
-    private static KeyOption DecodeMetaKey(ReadOnlySpan<byte> packet, bool devMode)
+    private static KeyOption DecodeMetaKey(ReadOnlySpan<byte> packet)
     {
-        if (!devMode)
-            throw new NotSupportedException("Developer mode is required for Meta key types");
-            
         int metaValue = (packet[1] << 16) | (packet[2] << 8) | packet[3];
         
         //todo: meta keys might brick so nono

@@ -2,8 +2,6 @@ using System.Text;
 using KBSoftware.Models;
 using KBSoftware.Models.Enums;
 using KBSoftware.Models.Packets;
-using Spectre.Console;
-using Color = KBSoftware.Models.Color;
 
 namespace KBSoftware;
 
@@ -118,7 +116,7 @@ public class KeyboardRenderer(Key[] keys,DeviceConfig deviceConfig, DeviceSettin
 
     private const char Separator = '│';
 
-    private readonly string[] Borders =
+    private readonly string[] _borders =
     [
         "┌─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┐",
         "├─────┼─────┼─────┼─────┼─────┼─────┼─────┼─────┼─────┼─────┼─────┼─────┼─────┼─────┴───┐",
@@ -129,39 +127,7 @@ public class KeyboardRenderer(Key[] keys,DeviceConfig deviceConfig, DeviceSettin
         "└──────┴──────┴──────┴────────────────────────────┴──────┴───────┴──┬─────┼─────┼─────┬─┴─────┘",
         "                                                                    └─────┴─────┴─────┘"
     ];
-
-    private string baseCommands = "(0)Exit\n(1)Change keymap\n(2)Change Lighting";
-    public void Render()
-    {
-        var kbContainer = new Layout("kbContainer")
-        {
-            Ratio = 5
-        };
-        var statsContainer = new Layout("statsContainer")
-        {
-            Ratio = 1,
-        };
-        var commandsContainer = new Layout("commandsContainer")
-        {
-            Ratio = 1
-        };
-        var statusLayout = new Layout("Status")
-        {
-            Ratio = 3
-        }.SplitColumns(kbContainer, new Layout("lulz").Ratio(2).SplitColumns(statsContainer,commandsContainer));
-        var kbPanel = new Panel(new Markup(GetKbString()))
-        {
-            BorderStyle = Style.Plain,
-            Border = BoxBorder.Rounded
-        };
-        var commandPanel = new Panel(new Markup(baseCommands));
-        var statusPanel = new Panel(new Markup( $"General:\n{GetGeneralStatusString()}\nLighting:\n{GetLedStatusString()}"));
-        var layout = new Layout("Root").SplitRows(statusLayout);
-        kbContainer.Update(kbPanel);
-        statsContainer.Update(statusPanel);
-        commandsContainer.Update(commandPanel);
-        AnsiConsole.Write(layout);
-    }
+    
 
     public string GetGeneralStatusString()
     {
@@ -176,7 +142,7 @@ public class KeyboardRenderer(Key[] keys,DeviceConfig deviceConfig, DeviceSettin
     public string GetLedStatusString()
     {
         return $"Mode: {ledConfig.LedMode.ToString()}\n" +
-               $"Color: [rgb({ledConfig.Color.Red},{ledConfig.Color.Green},{ledConfig.Color.Blue})]{ledConfig.Color.ToHex()}[/]\n" +
+               $"Color: [{ledConfig.Color.ToHex()}]{ledConfig.Color.ToHex()}[/]\n" +
                $"Brightness: {ColorRange(ledConfig.Brightness)}\n" +
                $"Speed: {ColorRange(ledConfig.Speed)}\n" +
                $"Direction: {ledConfig.Direction.ToString()}\n" +
@@ -189,13 +155,13 @@ public class KeyboardRenderer(Key[] keys,DeviceConfig deviceConfig, DeviceSettin
         
         for (int i = 0; i < 7; i++)
         {
-            sb.AppendLine(Borders[i]);
+            sb.AppendLine(_borders[i]);
             foreach (var key in _keyboardLayout[i])
                 sb.Append(FormatKey(key));
             sb.Append(Separator);
             sb.AppendLine();
         }
-        sb.AppendLine(Borders[7]);
+        sb.AppendLine(_borders[7]);
         
         
         
@@ -229,7 +195,7 @@ public class KeyboardRenderer(Key[] keys,DeviceConfig deviceConfig, DeviceSettin
 
     }
 
-    private int GetWidth(PacketIndex packetIndex)
+    private static int GetWidth(PacketIndex packetIndex)
     {
         return packetIndex switch
         {
@@ -250,7 +216,7 @@ public class KeyboardRenderer(Key[] keys,DeviceConfig deviceConfig, DeviceSettin
         };
     }
 
-    private string ColorBattery(int lvl)
+    private static string ColorBattery(int lvl)
     {
         var color = lvl switch
         {
@@ -262,39 +228,44 @@ public class KeyboardRenderer(Key[] keys,DeviceConfig deviceConfig, DeviceSettin
         return $"[{color}]{lvl}[/]";
     }
 
-    private string ColorBool(bool value)
+    private static string ColorBool(bool value)
     {
         var color = value ? "lime" : "red";
         var text = value ? "On" : "Off";
         return $"[{color}]{text}[/]";
     }
 
-    private string ColorPollingRate(PollingRate pollingRate)
+    private static string ColorPollingRate(PollingRate pollingRate)
     {
         var color = pollingRate switch
         {
             PollingRate.EightK => "lime",
             PollingRate.FourK => "yellow",
-            PollingRate.OneK => "red"
+            PollingRate.OneK => "red",
+            _ => throw new ArgumentOutOfRangeException(nameof(pollingRate), "Invalid polling rate")
+            
         };
         var text = pollingRate switch
         {
             PollingRate.EightK => "8kHz",
             PollingRate.FourK => "4kHz",
-            PollingRate.OneK => "1kHz"
+            PollingRate.OneK => "1kHz",
+            _ => throw new ArgumentOutOfRangeException(nameof(pollingRate), "Invalid polling rate")
         };
         return $"[{color}]{text}[/]";
     }
 
-    private string ColorRange(int value)
+    private static string ColorRange(int value)
     {
         var color = value switch
         {
-            1 => "deeppink4_2",
+            1 => "deeppink",
             2 => "mediumvioletred",
-            3 => "magenta3",
-            4 => "darkviolet_1",
-            5 => "purple_2"
+            3 => "magenta",
+            4 => "darkviolet",
+            5 => "purple",
+            _ => throw new ArgumentOutOfRangeException(nameof(value), "Invalid input")
+            
         };
         return $"[{color}]{value}[/]";
     }
