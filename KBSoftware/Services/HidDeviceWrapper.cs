@@ -44,14 +44,24 @@ public class HidDeviceWrapper : IHidDeviceWrapper
                         await _incomingPackets.Writer.WriteAsync(packet, _tokenSource.Token);
                     }
                 }
-                catch (OperationCanceledException)when (_tokenSource.Token.IsCancellationRequested)
+                catch (OperationCanceledException) when (_tokenSource.Token.IsCancellationRequested)
                 {
-                    //todo log
+                    _logger.Debug("Read loop stopped by cancellation.");
+                    break;
+                }
+                catch (ObjectDisposedException)
+                {
+                    _logger.Debug("Stream disposed, exiting read loop.");
+                    break;
+                }
+                catch (Exception e) when (e.Message.Contains("Closed"))
+                {
+                    _logger.Debug("Device closed, exiting read loop.");
                     break;
                 }
                 catch (Exception e)
                 {
-                    _logger.Error(e.Message, e);
+                    _logger.Error("Unexpected read error", e);
                 }
             }
         }
@@ -83,27 +93,34 @@ public class HidDeviceWrapper : IHidDeviceWrapper
 
     public async ValueTask DisposeAsync()
     {
+       
         await _tokenSource.CancelAsync();
+
         try
         {
+            
             await _readTask.WaitAsync(TimeSpan.FromSeconds(2));
         }
-        catch (TimeoutException) { }
-        await _stream.DisposeAsync();
-       
-       // await CastAndDispose(_readTask);
-        await CastAndDispose(_tokenSource);
-        await CastAndDispose(_writeLock);
-    
-
-        return;
-
-        static async ValueTask CastAndDispose(IDisposable resource)
+        catch (TimeoutException)
         {
-            if (resource is IAsyncDisposable resourceAsyncDisposable)
-                await resourceAsyncDisposable.DisposeAsync();
-            else
-                resource.Dispose();
+            _logger.Warn("Read loop did not finish in time, forcing shutdown.");
         }
+
+      
+        _incomingPackets.Writer.TryComplete();
+
+        try
+        {
+            await _stream.DisposeAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.Warn($"Error while disposing HID stream: {ex.Message}");
+        }
+
+        _tokenSource.Dispose();
+        _writeLock.Dispose();
     }
+
+
 }
