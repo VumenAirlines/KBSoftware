@@ -16,4 +16,18 @@ public static class SpanUtils
 
         buffer[offset] = Convert.ToByte(value);
     }
+
+    public static bool SequenceEquals<T>(this ReadOnlySpan<T> span1, ReadOnlySpan<T> span2) where T : IEquatable<T>
+    {
+        
+        if (span1.Length != span2.Length)
+            return false;
+        for (int i = 0; i < span1.Length; i++)
+        {
+            if (!span1[i].Equals( span2[i]))
+                return false;
+        }
+
+        return true;
+    }
 }

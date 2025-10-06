@@ -1,6 +1,5 @@
 using KBSoftware.Models.Enums;
 using KBSoftware.Utils;
-
 namespace KBSoftware.Models.Packets;
 
 public class KeyConfig(bool devMode = false) : IPacketModel
@@ -24,7 +23,7 @@ public class KeyConfig(bool devMode = false) : IPacketModel
     {
         KeyOption keyOption;
         var keyData = KeyConfigBuffer.Slice((int)packetIndex * 4, 4);
-        if (keyData.IsEmpty || keyData.SequenceEqual(_emptyKeyData))
+        if (keyData.IsEmpty || keyData.SequenceEquals(_emptyKeyData))
             keyOption = packetIndex switch
             {
                 PacketIndex.LCtrl or PacketIndex.RCtrl or
@@ -34,8 +33,10 @@ public class KeyConfig(bool devMode = false) : IPacketModel
                 PacketIndex.Fn => new KeyOption(KeyType.Normal, "Fn", -1),
                 _ => KeyOptions.NormalKeys[KeyOptions.DefaultNormalKeymap[packetIndex]],
             };
-        else 
+        else
+        {
             keyOption = DecodeKeyData(keyData);
+        }
         return new Key( packetIndex, keyOption, packetIndex.ToString(), keyOption.Label??keyOption.Description);
     }
 
@@ -103,12 +104,12 @@ public class KeyConfig(bool devMode = false) : IPacketModel
         if (!Enum.IsDefined(typeof(KeyType), packet[0]))
             throw new ArgumentOutOfRangeException(nameof(packet), packet[0], "Invalid KeyType value");
         KeyType keyType = (KeyType)packet[0];
-
+        bool isSpecial = packet[2] == 0;
         return keyType switch
         {
             KeyType.Special => DecodeSpecialKey(packet),
             KeyType.Mouse => DecodeMouseKey(packet),
-            KeyType.Normal => DecodeNormalKey(packet),
+            KeyType.Normal => isSpecial?DecodeSpecialKey(packet) :  DecodeNormalKey(packet),
             KeyType.Media => DecodeMediaKey(packet),
             KeyType.Meta => DecodeMetaKey(packet),
             _ => throw new ArgumentException($"Key type '{keyType}' is not supported", nameof(packet))
@@ -140,7 +141,7 @@ public class KeyConfig(bool devMode = false) : IPacketModel
     {
         int normalValue = packet[2];
         if (!KeyOptions.NormalKeys.TryGetValue(normalValue, out var result))
-            throw new ArgumentException($"Unknown normal key value: {normalValue}", nameof(packet));
+            throw new ArgumentException($"Unknown normal key value: {string.Join(',',packet.ToArray())}", nameof(packet));
             
         return result;
     }

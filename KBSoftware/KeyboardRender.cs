@@ -12,7 +12,7 @@ public struct Cell(PacketIndex? packetIndex = null, int? width = null)
 }
 public class KeyboardRenderer(Key[] keys,DeviceConfig deviceConfig, DeviceSettings deviceSettings, LedConfig ledConfig)
 {
-    private readonly Cell[][] _keyboardLayout = new Cell[][]
+    public readonly Cell[][] KeyboardLayout = new Cell[][]
     {
         [
             new Cell(PacketIndex.Esc),
@@ -148,30 +148,45 @@ public class KeyboardRenderer(Key[] keys,DeviceConfig deviceConfig, DeviceSettin
                $"Direction: {ledConfig.Direction.ToString()}\n" +
                $"Rainbow: {ColorBool(ledConfig.IsRainbow)}\n";
     }
-    public string GetKbString(params string[] highlightKeys)
+
+    public string GetKbString(int? highlightRow = null, int? highlightKey = null)
     {
         Console.OutputEncoding = Encoding.UTF8;
         var sb = new StringBuilder();
         
         for (int i = 0; i < 7; i++)
         {
-            sb.AppendLine(_borders[i]);
-            foreach (var key in _keyboardLayout[i])
-                sb.Append(FormatKey(key));
-            sb.Append(Separator);
+            if(i==highlightRow||i==highlightRow+1) 
+                sb.AppendLine($"[red]{_borders[i]}[/]");
+            else
+                sb.AppendLine(_borders[i]);
+
+            foreach (var key in KeyboardLayout[i])
+            {
+                  ;
+            }
+
+            for (int j = 0; j < KeyboardLayout[i].Length; j++)
+            {
+                var key = KeyboardLayout[i][j];
+                sb.Append(FormatKey(key, (i == highlightRow), (j == highlightKey && i == highlightRow)));
+            }
+            sb.Append(i==highlightRow?$"[red]{Separator}[/]":Separator);
             sb.AppendLine();
         }
         sb.AppendLine(_borders[7]);
         
-        
-        
-        
         return sb.ToString();
     }
-    private string FormatKey(Cell cell)
+    private string FormatKey(Cell cell, bool highlightRow = false, bool highlightKey =false)
     {
         if (cell.PacketIndex is null && cell.Width is not null)
-            return cell.Width != 68 ? $"│{new string(' ', cell.Width.Value)}" : $"{new string(' ', cell.Width.Value)}";
+            if (cell.Width != 68)
+            {
+                return  highlightRow?  $"[red]│[/]{new string(' ', cell.Width.Value)}": $"│{new string(' ', cell.Width.Value)}";
+            }
+            else
+                return $"{new string(' ', cell.Width.Value)}";
         
 
         if (cell.PacketIndex is null)
@@ -180,18 +195,26 @@ public class KeyboardRenderer(Key[] keys,DeviceConfig deviceConfig, DeviceSettin
         var key = keys.First(k => k.PacketIndex == cell.PacketIndex);
         var width = GetWidth(cell.PacketIndex.Value);
         var padding = width - key.StringValue.Length;
+        var color = highlightKey ? "cyan" : "red";
         if (padding <= 0)
         {
-            return $"│{ key.StringValue[..width] }";
+            var tmpKey = key.StringValue[..width];
+            tmpKey = $"[{color}]{tmpKey}[/]";
+            return highlightRow? $"[red]│[/]{ tmpKey}" : $"│{ tmpKey }";
         }
         var leftPad = padding / 2;
         var rightPad = padding - leftPad;
         var paddedKey = key.StringValue;
-        /*if (paddedKey.Contains('['))
+        if (paddedKey.Contains('['))
             paddedKey =  paddedKey.Replace("[", "[[");
         if (paddedKey.Contains(']'))
-            paddedKey =  paddedKey.Replace("]", "]]");*/
-        return $"│{ new string(' ', leftPad) +paddedKey + new string(' ', rightPad)}";
+            paddedKey =  paddedKey.Replace("]", "]]");
+        if (highlightKey)
+        {
+            paddedKey = $"[{color}]{paddedKey}[/]";
+        }
+        return highlightRow? $"[red]│[/]{ new string(' ', leftPad) +paddedKey + new string(' ', rightPad)}" : 
+            $"│{ new string(' ', leftPad) +paddedKey + new string(' ', rightPad)}";
 
     }
 
