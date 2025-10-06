@@ -4,7 +4,7 @@ using KBSoftware.Models.Packets;
 
 namespace KBSoftware.Services;
 
-public class Keyboard(DeviceManager deviceManager) : IAsyncDisposable
+public class Keyboard(DeviceManager deviceManager, ILogger logger) : IAsyncDisposable
 {
     private DeviceManager DeviceManager { get; } = deviceManager;
 
@@ -12,16 +12,17 @@ public class Keyboard(DeviceManager deviceManager) : IAsyncDisposable
     public DeviceConfig DeviceConfig { get; } = new();
     public KeyConfig KeyConfig { get; } = new();
     public DeviceSettings DeviceSettings { get; } = new();
-    
-    private static readonly ILogger Logger = new CommsLogger(LogLevel.Debug);
-    
-    public static async Task<Keyboard> CreateAsync(HidDevice device, CancellationToken token = default)
+
+    private ILogger Logger { get; } = logger;
+
+    public static async Task<Keyboard> CreateAsync(HidDevice device,ILogger? logger =null, CancellationToken token = default)
     {
-        var hidDeviceWrapper = new HidDeviceWrapper(device, Logger);
-        var communicationStrategy = new CommunicationWrapper(hidDeviceWrapper, Logger);
-        var deviceManager = new DeviceManager(communicationStrategy, Logger);
+        
+        var hidDeviceWrapper = new HidDeviceWrapper(device, logger);
+        var communicationStrategy = new CommunicationWrapper(hidDeviceWrapper, logger);
+        var deviceManager = new DeviceManager(communicationStrategy, logger);
        
-        var keyboard = new Keyboard(deviceManager);
+        var keyboard = new Keyboard(deviceManager,logger);
         try
         {
             await keyboard.InitializeAsync(token);
